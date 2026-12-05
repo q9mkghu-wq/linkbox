@@ -62,41 +62,6 @@
   gap: 2px;
 }
 
-/* 카테고리 순서 변경 화살표 */
-.catArrows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.arrowBtn {
-  width: 18px;
-  height: 14px;
-  font-size: 8px;
-  line-height: 1;
-  border: none;
-  background: rgba(0, 0, 0, 0.06);
-  border-radius: 3px;
-  cursor: pointer;
-  color: var(--text3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  transition: background 0.15s, color 0.15s;
-}
-
-.arrowBtn:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
-
-.arrowBtn:hover:not(:disabled) {
-  background: var(--bg3);
-  color: var(--text);
-}
-
 .catBtn {
   flex: 1;
   display: flex;
@@ -395,6 +360,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .cardCat {
@@ -424,6 +391,17 @@
   border-color: var(--border2);
   color: var(--text);
   background: var(--bg3);
+}
+
+.iconBtn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.iconBtn:disabled:hover {
+  border-color: var(--border);
+  color: var(--text3);
+  background: none;
 }
 
 .iconBtnDanger:hover {
@@ -495,8 +473,6 @@
   width: 100%;
   max-width: 500px;
   box-shadow: 0 24px 80px rgba(0,0,0,0.15);
-  max-height: 90vh;
-  overflow-y: auto;
 }
 
 .modalHeader {
@@ -505,10 +481,6 @@
   justify-content: space-between;
   padding: 1.1rem 1.25rem;
   border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  z-index: 1;
 }
 
 .modalTitle {
@@ -702,36 +674,6 @@
   opacity: 0.85;
 }
 
-/* Link 추가 모달 - URL 슬롯(최대 3개) */
-.linkSlot {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 14px 14px;
-  margin-top: 18px;
-  background: var(--bg2);
-}
-
-.linkSlotNum {
-  position: absolute;
-  top: -11px;
-  left: -11px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg3);
-  border: 1px solid var(--border2);
-  color: var(--text3);
-  font-size: 14px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* Responsive - Mobile */
 @media (max-width: 640px) {
   .layout {
@@ -773,16 +715,6 @@
   }
 
   .catItem { min-width: 0; }
-
-  .catArrows {
-    gap: 1px;
-  }
-
-  .arrowBtn {
-    width: 15px;
-    height: 12px;
-    font-size: 7px;
-  }
 
   .catBtn {
     font-size: 16px;
