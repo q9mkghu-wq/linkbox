@@ -29,7 +29,6 @@ export interface Category {
   id: string
   name: string
   color: string
-  order?: number
   createdAt: Timestamp
 }
 
@@ -41,6 +40,7 @@ export interface LinkItem {
   categoryName: string
   thumbnail: string | null
   videoId: string | null
+  order?: number
   createdAt: Timestamp
 }
 
@@ -70,7 +70,7 @@ export async function deleteCategory(id: string) {
   return deleteDoc(doc(db, 'categories', id))
 }
 
-export async function updateCategory(id: string, data: Partial<Pick<Category, 'name' | 'color' | 'order'>>) {
+export async function updateCategory(id: string, data: Partial<Pick<Category, 'name' | 'color'>>) {
   return updateDoc(doc(db, 'categories', id), data)
 }
 
