@@ -44,21 +44,21 @@ export default function Home() {
     return matchCat && matchSearch
   })
 
-  // order 기준 정렬 (order 없는 항목은 0으로 취급 → 기존 등록순 유지)
-  const sortedCats = [...cats].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+  // 현재 보이는 목록(=하나의 "섹션")을 order 기준으로 정렬 (order 없는 항목은 0 취급 → 기존 등록순 유지)
+  const sortedFiltered = [...filtered].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
 
-  // 카테고리 순서 변경 (위/아래 화살표)
-  const moveCategory = async (index: number, direction: -1 | 1) => {
+  // 지금 보고 있는 섹션 안에서 링크 순서를 위/아래로 교환
+  const moveLink = async (index: number, direction: -1 | 1) => {
     const newIndex = index + direction
-    if (newIndex < 0 || newIndex >= sortedCats.length) return
+    if (newIndex < 0 || newIndex >= sortedFiltered.length) return
 
-    const withOrder = sortedCats.map((c, i) => ({ ...c, order: i }))
+    const withOrder = sortedFiltered.map((l, i) => ({ ...l, order: i }))
     const tmp = withOrder[index].order
     withOrder[index].order = withOrder[newIndex].order
     withOrder[newIndex].order = tmp
 
     await Promise.all(
-      withOrder.map(c => updateCategory(c.id, { order: c.order }))
+      withOrder.map(l => updateLink(l.id, { order: l.order }))
     )
   }
 
@@ -87,26 +87,8 @@ export default function Home() {
             <span className={styles.catCount}>{links.length}</span>
           </button>
 
-          {sortedCats.map((c, index) => (
+          {cats.map(c => (
             <div key={c.id} className={styles.catItem}>
-              <div className={styles.catArrows}>
-                <button
-                  className={styles.arrowBtn}
-                  onClick={() => moveCategory(index, -1)}
-                  disabled={index === 0}
-                  title="위로"
-                >
-                  ▲
-                </button>
-                <button
-                  className={styles.arrowBtn}
-                  onClick={() => moveCategory(index, 1)}
-                  disabled={index === sortedCats.length - 1}
-                  title="아래로"
-                >
-                  ▼
-                </button>
-              </div>
               <button
                 className={styles.catBtn}
                 onClick={() => setActiveId(c.id)}
@@ -162,7 +144,7 @@ export default function Home() {
             <div className={styles.spinner} />
             <p>Firebase 연결 중...</p>
           </div>
-        ) : filtered.length === 0 ? (
+        ) : sortedFiltered.length === 0 ? (
           <div className={styles.empty}>
             <div className={styles.emptyIcon}>📭</div>
             <p>{search ? '검색 결과가 없어요' : '저장된 링크가 없어요'}</p>
@@ -170,11 +152,15 @@ export default function Home() {
           </div>
         ) : (
           <div className={styles.grid}>
-            {filtered.map(link => (
+            {sortedFiltered.map((link, index) => (
               <LinkCard
                 key={link.id}
                 link={link}
                 catColor={cats.find(c => c.id === link.categoryId)?.color || '#888'}
+                canMoveUp={index > 0}
+                canMoveDown={index < sortedFiltered.length - 1}
+                onMoveUp={() => moveLink(index, -1)}
+                onMoveDown={() => moveLink(index, 1)}
                 onEdit={() => { setEditTarget(link); setModal('editLink') }}
                 onDelete={() => { if (confirm('삭제할까요?')) deleteLink(link.id) }}
               />
@@ -196,7 +182,7 @@ export default function Home() {
       )}
       {modal === 'addLink' && (
         <Modal title="링크 추가" onClose={() => setModal(null)}>
-          <AddLinkForm cats={cats} defaultCatId={activeId !== 'all' ? activeId : undefined} onDone={() => setModal(null)} />
+          <LinkForm cats={cats} defaultCatId={activeId !== 'all' ? activeId : undefined} onDone={() => setModal(null)} />
         </Modal>
       )}
       {modal === 'editLink' && editTarget && 'url' in editTarget && (
@@ -209,9 +195,13 @@ export default function Home() {
 }
 
 // ── Link Card ──────────────────────────────────────────────────────────────
-function LinkCard({ link, catColor, onEdit, onDelete }: {
+function LinkCard({ link, catColor, canMoveUp, canMoveDown, onMoveUp, onMoveDown, onEdit, onDelete }: {
   link: LinkItem
   catColor: string
+  canMoveUp: boolean
+  canMoveDown: boolean
+  onMoveUp: () => void
+  onMoveDown: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -261,6 +251,8 @@ function LinkCard({ link, catColor, onEdit, onDelete }: {
             {link.categoryName}
           </span>
           <div className={styles.cardActions}>
+            <button className={styles.iconBtn} onClick={onMoveUp} disabled={!canMoveUp} title="위로">▲</button>
+            <button className={styles.iconBtn} onClick={onMoveDown} disabled={!canMoveDown} title="아래로">▼</button>
             <button className={styles.iconBtn} onClick={onEdit} title="편집">✏</button>
             <button className={`${styles.iconBtn} ${styles.iconBtnDanger}`} onClick={onDelete} title="삭제">✕</button>
           </div>
@@ -365,97 +357,7 @@ function EditCategoryForm({ cat, onDone }: { cat: Category; onDone: () => void }
   )
 }
 
-// ── Add Link Form (한 번에 최대 3개 URL 등록) ───────────────────────────────
-const EMPTY_SLOTS = 3
-
-function AddLinkForm({ cats, defaultCatId, onDone }: {
-  cats: Category[]
-  defaultCatId?: string
-  onDone: () => void
-}) {
-  const [catId, setCatId] = useState(defaultCatId || cats[0]?.id || '')
-  const [slots, setSlots] = useState(
-    Array.from({ length: EMPTY_SLOTS }, () => ({ url: '', title: '' }))
-  )
-  const [saving, setSaving] = useState(false)
-
-  const updateSlot = (index: number, field: 'url' | 'title', value: string) => {
-    setSlots(prev => {
-      const next = [...prev]
-      next[index] = { ...next[index], [field]: value }
-      return next
-    })
-  }
-
-  const filledSlots = slots
-    .map(s => ({ ...s, url: s.url.trim(), title: s.title.trim() }))
-    .filter(s => s.url)
-
-  const submit = async () => {
-    if (!catId || filledSlots.length === 0) return
-    setSaving(true)
-    const cat = cats.find(c => c.id === catId)
-    try {
-      await Promise.all(
-        filledSlots.map(s =>
-          addLink({
-            url: s.url,
-            title: s.title || '유튜브 동영상',
-            categoryId: catId,
-            categoryName: cat?.name || '',
-            thumbnail: getThumbnail(s.url),
-            videoId: getYoutubeId(s.url),
-          })
-        )
-      )
-      onDone()
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div className={styles.form}>
-      <label className={styles.label}>분류</label>
-      {cats.length === 0 ? (
-        <p className={styles.hint}>먼저 분류를 추가하세요</p>
-      ) : (
-        <select className={styles.select} value={catId} onChange={e => setCatId(e.target.value)}>
-          {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      )}
-
-      {slots.map((slot, i) => (
-        <div key={i} className={styles.linkSlot}>
-          <span className={styles.linkSlotNum}>{i + 1}</span>
-          <input
-            className={styles.input}
-            placeholder="유튜브 URL 붙여넣기"
-            value={slot.url}
-            onChange={e => updateSlot(i, 'url', e.target.value)}
-          />
-          <input
-            className={styles.input}
-            placeholder="제목"
-            value={slot.title}
-            onChange={e => updateSlot(i, 'title', e.target.value)}
-          />
-        </div>
-      ))}
-
-      <p className={styles.hint}>URL을 입력한 항목만 저장돼요 ({filledSlots.length}개 준비됨)</p>
-
-      <div className={styles.formFooter}>
-        <button className={styles.cancelBtn} onClick={onDone}>취소</button>
-        <button className={styles.saveBtn} onClick={submit} disabled={saving || filledSlots.length === 0 || !catId}>
-          {saving ? '저장 중...' : `${filledSlots.length}개 저장`}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// ── Link Form (기존 링크 편집 전용) ──────────────────────────────────────────
+// ── Link Form ──────────────────────────────────────────────────────────────
 function LinkForm({ cats, editTarget, defaultCatId, onDone }: {
   cats: Category[]
   editTarget?: LinkItem
